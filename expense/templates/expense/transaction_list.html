@@ -1,0 +1,191 @@
+{% extends 'expense/base.html' %}
+{% load static %}
+
+{% block title %}Transactions - Expense Manager{% endblock %}
+
+{% block content %}
+<div class="container">
+    <!-- Header Section -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>Transactions</h2>
+        <div class="btn-group">
+            <a href="{% url 'add_transaction' %}" class="btn btn-primary">
+                <i class="fas fa-plus"></i> Add Transaction
+            </a>
+            <a href="{% url 'export_transactions' %}" class="btn btn-success">
+                <i class="fas fa-file-export"></i> Export CSV
+            </a>
+            <a href="{% url 'delete_all_transactions' %}" class="btn btn-danger">
+                <i class="fas fa-trash"></i> Delete All
+            </a>
+        </div>
+    </div>
+
+    <!-- Filters Section -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3">
+                <div class="col-md-3">
+                    <label for="{{ filter_form.category.id_for_label }}" class="form-label">Category</label>
+                    {{ filter_form.category }}
+                </div>
+                <div class="col-md-2">
+                    <label for="{{ filter_form.start_date.id_for_label }}" class="form-label">Start Date</label>
+                    {{ filter_form.start_date }}
+                </div>
+                <div class="col-md-2">
+                    <label for="{{ filter_form.end_date.id_for_label }}" class="form-label">End Date</label>
+                    {{ filter_form.end_date }}
+                </div>
+                <div class="col-md-2">
+                    <label for="{{ filter_form.transaction_type.id_for_label }}" class="form-label">Type</label>
+                    {{ filter_form.transaction_type }}
+                </div>
+                <div class="col-md-2">
+                    <label for="{{ filter_form.sort_by.id_for_label }}" class="form-label">Sort By</label>
+                    {{ filter_form.sort_by }}
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label">&nbsp;</label>
+                    <button type="submit" class="btn btn-primary d-block">Filter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <h5 class="card-title">Total Expenses</h5>
+                    <h3>{{ currency_symbol }}{{ total_expenses|floatformat:2 }}</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <h5 class="card-title">Total Income</h5>
+                    <h3>{{ currency_symbol }}{{ total_income|floatformat:2 }}</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card bg-info text-white">
+                <div class="card-body">
+                    <h5 class="card-title">Net Balance</h5>
+                    <h3>{{ currency_symbol }}{{ net_balance|floatformat:2 }}</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Transactions Table -->
+    <div class="card">
+        <div class="card-body">
+            {% if transactions %}
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Description</th>
+                            <th>Category</th>
+                            <th>Amount</th>
+                            <th>Type</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for transaction in transactions %}
+                        <tr>
+                            <td>{{ transaction.date|date:"M d, Y" }}</td>
+                            <td>{{ transaction.description }}</td>
+                            <td>{{ transaction.category.name }}</td>
+                            <td>
+                                {% if transaction.original_currency != user_preference.default_currency %}
+                                    <div>
+                                        {{ transaction.amount|floatformat:2 }} {{ transaction.original_currency }}
+                                    </div>
+                                    <div class="text-success small">
+                                        <i class="fas fa-exchange-alt"></i>
+                                        {{ transaction.converted_amount|floatformat:2 }} {{ user_preference.default_currency }}
+                                        <span class="text-muted">({{ currency_symbol }})</span>
+                                    </div>
+                                {% else %}
+                                    {{ transaction.amount|floatformat:2 }} {{ transaction.original_currency }}
+                                    <span class="text-muted">({{ currency_symbol }})</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="badge {% if transaction.transaction_type == 'expense' %}bg-danger{% else %}bg-success{% endif %}">
+                                    {{ transaction.get_transaction_type_display }}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="btn-group">
+                                    <a href="{% url 'transaction_edit' transaction.id %}" class="btn btn-sm btn-outline-primary">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                    <a href="{% url 'transaction_delete' transaction.id %}" class="btn btn-sm btn-outline-danger" 
+                                       onclick="return confirm('Are you sure you want to delete this transaction?')">
+                                        <i class="fas fa-trash"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            {% if transactions.has_other_pages %}
+            <nav aria-label="Page navigation" class="mt-4">
+                <ul class="pagination justify-content-center">
+                    {% if transactions.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page=1">&laquo; First</a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ transactions.previous_page_number }}">Previous</a>
+                    </li>
+                    {% endif %}
+
+                    {% for num in transactions.paginator.page_range %}
+                    {% if transactions.number == num %}
+                    <li class="page-item active">
+                        <span class="page-link">{{ num }}</span>
+                    </li>
+                    {% elif num > transactions.number|add:'-3' and num < transactions.number|add:'3' %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ num }}">{{ num }}</a>
+                    </li>
+                    {% endif %}
+                    {% endfor %}
+
+                    {% if transactions.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ transactions.next_page_number }}">Next</a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ transactions.paginator.num_pages }}">Last &raquo;</a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+            {% else %}
+            <div class="text-center py-4">
+                <h4>No transactions found.</h4>
+                <p>Start by adding your first transaction!</p>
+                <a href="{% url 'add_transaction' %}" class="btn btn-primary">
+                    <i class="fas fa-plus"></i> Add Transaction
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

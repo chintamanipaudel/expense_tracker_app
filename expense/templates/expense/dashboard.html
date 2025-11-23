@@ -1,0 +1,230 @@
+{% extends 'expense/base.html' %}
+{% load static %}
+
+{% block title %}Dashboard - Expense Manager{% endblock %}
+
+{% block extra_css %}
+<style>
+    .stat-card {
+        transition: transform 0.2s;
+    }
+    .stat-card:hover {
+        transform: translateY(-5px);
+    }
+    .chart-container {
+        height: 300px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <!-- Statistics Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3 mb-3">
+            <div class="card stat-card bg-primary text-white">
+                <div class="card-body">
+                    <h5 class="card-title">Monthly Spending</h5>
+                    <h3 class="mb-0">{{ currency_symbol }}{{ monthly_spending|floatformat:2 }}</h3>
+                    <small>This Month</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card stat-card bg-success text-white">
+                <div class="card-body">
+                    <h5 class="card-title">Total Income</h5>
+                    <h3 class="mb-0">{{ currency_symbol }}{{ monthly_income|floatformat:2 }}</h3>
+                    <small>This Month</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card stat-card bg-info text-white">
+                <div class="card-body">
+                    <h5 class="card-title">Categories</h5>
+                    <h3 class="mb-0">{{ category_count }}</h3>
+                    <small>Active Categories</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card stat-card bg-warning text-dark">
+                <div class="card-body">
+                    <h5 class="card-title">Transactions</h5>
+                    <h3 class="mb-0">{{ transaction_count }}</h3>
+                    <small>Total Records</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="row">
+        <!-- Monthly Summary Chart -->
+        <div class="col-md-6 mb-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">Monthly Summary</h5>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container">
+                        <canvas id="monthlySummaryChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Category Distribution Chart -->
+        <div class="col-md-6 mb-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">Expenses by Category</h5>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container">
+                        <canvas id="categoryDistributionChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Transactions -->
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="card-title mb-0">Recent Transactions</h5>
+            <a href="{% url 'transaction_list' %}" class="btn btn-sm btn-primary">View All</a>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Description</th>
+                            <th>Category</th>
+                            <th>Amount</th>
+                            <th>Type</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for transaction in recent_transactions %}
+                        <tr>
+                            <td>{{ transaction.date|date:"M d, Y" }}</td>
+                            <td>{{ transaction.description }}</td>
+                            <td>{{ transaction.category.name }}</td>
+                            <td>
+                                {% if transaction.original_currency != user_preference.default_currency %}
+                                    <div>
+                                        {{ transaction.amount|floatformat:2 }} {{ transaction.original_currency }}
+                                    </div>
+                                    <div class="text-success small">
+                                        <i class="fas fa-exchange-alt"></i>
+                                        {{ transaction.converted_amount|floatformat:2 }} {{ user_preference.default_currency }}
+                                        <span class="text-muted">({{ currency_symbol }})</span>
+                                    </div>
+                                {% else %}
+                                    {{ transaction.amount|floatformat:2 }} {{ transaction.original_currency }}
+                                    <span class="text-muted">({{ currency_symbol }})</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="badge {% if transaction.transaction_type == 'expense' %}bg-danger{% else %}bg-success{% endif %}">
+                                    {{ transaction.get_transaction_type_display }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="text-center">No recent transactions found.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Fetch monthly summary data
+    fetch('/api/monthly-summary/')
+        .then(response => {
+            if (!response.ok) {
+                console.error('Network response was not ok:', response.status);
+                return Promise.reject('Failed to load monthly summary data');
+            }
+            return response.json();
+        })
+        .then(data => {
+            console.log('Monthly summary data:', data);
+            const ctx = document.getElementById('monthlySummaryChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'bar', // Changed to bar chart for better visibility
+                data: {
+                    labels: data.labels,
+                    datasets: [{
+                        label: 'Expenses',
+                        data: data.expenses,
+                        backgroundColor: 'rgba(255, 99, 132, 0.5)',
+                        borderColor: 'rgb(255, 99, 132)',
+                        borderWidth: 1
+                    }, {
+                        label: 'Income',
+                        data: data.income,
+                        backgroundColor: 'rgba(75, 192, 192, 0.5)',
+                        borderColor: 'rgb(75, 192, 192)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false
+                }
+            });
+        });
+
+    // Fetch category expenses data
+    fetch('/api/category-expenses/')
+        .then(response => {
+            if (!response.ok) {
+                console.error('Network response was not ok:', response.status);
+                return Promise.reject('Failed to load category expenses data');
+            }
+            return response.json();
+        })
+        .then(data => {
+            console.log('Category expenses data:', data);
+            const ctx = document.getElementById('categoryDistributionChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: data.labels,
+                    datasets: [{
+                        data: data.values,
+                        backgroundColor: [
+                            '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF',
+                            '#FF9F40', '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false
+                }
+            });
+        })
+        .catch(error => {
+            console.error('Error loading category data:', error);
+            // Show placeholder message in the chart area
+            const chartContainer = document.querySelector('#categoryDistributionChart').parentElement;
+            chartContainer.innerHTML = '<p class="text-center text-muted">Unable to load category data</p>';
+        });
+});
+</script>
+{% endblock %}

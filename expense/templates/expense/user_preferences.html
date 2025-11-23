@@ -1,0 +1,218 @@
+{% extends 'expense/base.html' %}
+{% load static %}
+
+{% block title %}User Preferences - Expense Manager{% endblock %}
+
+{% block extra_css %}
+<style>
+.form-container {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 20px;
+}
+.preference-card {
+    transition: transform 0.2s;
+    border: 1px solid rgba(0,0,0,0.125);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+}
+.preference-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+.help-text {
+    font-size: 0.875rem;
+    color: #6c757d;
+    margin-top: 5px;
+}
+.error-feedback {
+    color: #dc3545;
+    font-size: 0.875rem;
+    margin-top: 5px;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    {% if edit_mode %}
+    <div class="form-container">
+        <!-- Header with navigation -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>User Preferences</h2>
+            <a href="{% url 'transaction_list' %}" class="btn btn-outline-primary">
+                <i class="fas fa-arrow-left"></i> Back to Transactions
+            </a>
+        </div>
+
+        <!-- Preferences Form -->
+        <div class="card preference-card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Preferences</h5>
+                <a href="{% url 'refresh_currencies' %}" class="btn btn-outline-secondary btn-sm">
+                    <i class="fas fa-sync"></i> Refresh Currency List
+                </a>
+            </div>
+            <div class="card-body">
+                <form method="post" class="needs-validation" novalidate>
+                    {% csrf_token %}
+                    
+                    {% if form.non_field_errors %}
+                    <div class="alert alert-danger">
+                        {% for error in form.non_field_errors %}
+                            {{ error }}
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <!-- Default Currency with search -->
+                    <div class="mb-4">
+                        <label for="{{ form.default_currency.id_for_label }}" class="form-label">Default Currency</label>
+                        <div class="input-group">
+                            <span class="input-group-text">
+                                <i class="fas fa-globe"></i>
+                            </span>
+                            {{ form.default_currency }}
+                        </div>
+                        <div class="help-text mt-2">
+                            <i class="fas fa-info-circle"></i>
+                            All your transactions will be converted to this currency for reporting.
+                            <br>
+                            <small>Start typing to search for currencies</small>
+                        </div>
+                        {% if form.default_currency.errors %}
+                            <div class="error-feedback">{{ form.default_currency.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Currency search script -->
+                    <script>
+                        document.addEventListener('DOMContentLoaded', function() {
+                            const currencySelect = document.getElementById('id_default_currency');
+                            
+                            // Create a search input
+                            const searchInput = document.createElement('input');
+                            searchInput.type = 'text';
+                            searchInput.className = 'form-control mb-2';
+                            searchInput.placeholder = 'Search currency (e.g., USD, Euro)';
+                            searchInput.style.marginBottom = '10px';
+                            
+                            // Insert search before the select
+                            currencySelect.parentNode.insertBefore(searchInput, currencySelect);
+                            
+                            // Filter options on input
+                            searchInput.addEventListener('input', function() {
+                                const searchValue = this.value.toLowerCase();
+                                const options = currencySelect.options;
+                                
+                                for (let i = 0; i < options.length; i++) {
+                                    const optionText = options[i].text.toLowerCase();
+                                    const visible = optionText.includes(searchValue);
+                                    options[i].style.display = visible ? '' : 'none';
+                                }
+                            });
+                        });
+                    </script>
+
+                    <!-- Monthly Budget -->
+                    <div class="mb-4">
+                        <label for="{{ form.monthly_budget.id_for_label }}" class="form-label">Monthly Budget</label>
+                        <div class="input-group">
+                            <span class="input-group-text">{{ currency_symbol }}</span>
+                            {{ form.monthly_budget }}
+                        </div>
+                        <div class="help-text">
+                            Set your monthly spending limit for budget tracking.
+                        </div>
+                        {% if form.monthly_budget.errors %}
+                            <div class="error-feedback">{{ form.monthly_budget.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Email Notifications -->
+                    <div class="mb-4">
+                        <div class="form-check form-switch">
+                            {{ form.email_notifications }}
+                            <label class="form-check-label" for="{{ form.email_notifications.id_for_label }}">
+                                Enable Email Notifications
+                            </label>
+                        </div>
+                        <div class="help-text">
+                            Get notified about important updates and budget alerts.
+                        </div>
+                        {% if form.email_notifications.errors %}
+                            <div class="error-feedback">{{ form.email_notifications.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save"></i> Save Preferences
+                        </button>
+                        <a href="{% url 'dashboard' %}" class="btn btn-secondary"
+                                <i class="fas fa-times"></i> Cancel
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <!-- View Mode -->
+    <div class="row">
+        <div class="col-md-6 mb-4">
+            <div class="card h-100">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="card-title mb-0">Currency & Budget Settings</h5>
+                </div>
+                <div class="card-body">
+                    <dl class="row">
+                        <dt class="col-sm-6">Default Currency:</dt>
+                        <dd class="col-sm-6">{{ preferences.default_currency }}</dd>
+
+                        <dt class="col-sm-6">Monthly Budget:</dt>
+                        <dd class="col-sm-6">{{ currency_symbol }}{{ preferences.monthly_budget|floatformat:2 }}</dd>
+
+                        <dt class="col-sm-6">Monthly Spending:</dt>
+                        <dd class="col-sm-6">{{ currency_symbol }}{{ monthly_spending|floatformat:2 }}</dd>
+
+                        <dt class="col-sm-6">Budget Status:</dt>
+                        <dd class="col-sm-6">
+                            {% if monthly_spending > preferences.monthly_budget %}
+                            <span class="text-danger">Over Budget</span>
+                            {% else %}
+                            <span class="text-success">Within Budget</span>
+                            {% endif %}
+                        </dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 mb-4">
+            <div class="card h-100">
+                <div class="card-header bg-info text-white">
+                    <h5 class="card-title mb-0">Notification Settings</h5>
+                </div>
+                <div class="card-body">
+                    <dl class="row">
+                        <dt class="col-sm-6">Email Notifications:</dt>
+                        <dd class="col-sm-6">
+                            {% if preferences.email_notifications %}
+                            <span class="badge bg-success">Enabled</span>
+                            {% else %}
+                            <span class="badge bg-secondary">Disabled</span>
+                            {% endif %}
+                        </dd>
+
+                        <dt class="col-sm-6">Email Address:</dt>
+                        <dd class="col-sm-6">{{ user.email }}</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,129 @@
+{% extends 'expense/base.html' %}
+
+{% block title %}Add Transaction - Expense Manager{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="card-title mb-0">Add New Transaction</h4>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+                        
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="{{ form.amount.id_for_label }}" class="form-label">Amount</label>
+                                {{ form.amount }}
+                                {% if form.amount.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {{ form.amount.errors.0 }}
+                                </div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label for="{{ form.original_currency.id_for_label }}" class="form-label">Currency</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">
+                                        <i class="fas fa-globe"></i>
+                                    </span>
+                                    {{ form.original_currency }}
+                                </div>
+                                {% if form.original_currency.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {{ form.original_currency.errors.0 }}
+                                </div>
+                                {% endif %}
+                                <div class="form-text small">
+                                    <small>Your default currency is {{ user_preference.default_currency }}</small>
+                                </div>
+                            </div>
+                            
+                            <script>
+                                document.addEventListener('DOMContentLoaded', function() {
+                                    const currencySelect = document.getElementById('id_original_currency');
+                                    
+                                    // Create a search input
+                                    const searchInput = document.createElement('input');
+                                    searchInput.type = 'text';
+                                    searchInput.className = 'form-control mb-2';
+                                    searchInput.placeholder = 'Search currency (e.g., USD, Euro)';
+                                    searchInput.style.marginBottom = '10px';
+                                    
+                                    // Insert search before the select
+                                    currencySelect.parentNode.insertBefore(searchInput, currencySelect);
+                                    
+                                    // Filter options on input
+                                    searchInput.addEventListener('input', function() {
+                                        const searchValue = this.value.toLowerCase();
+                                        const options = currencySelect.options;
+                                        
+                                        for (let i = 0; i < options.length; i++) {
+                                            const optionText = options[i].text.toLowerCase();
+                                            const visible = optionText.includes(searchValue);
+                                            options[i].style.display = visible ? '' : 'none';
+                                        }
+                                    });
+                                });
+                            </script>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="{{ form.date.id_for_label }}" class="form-label">Date</label>
+                                {{ form.date }}
+                                {% if form.date.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {{ form.date.errors.0 }}
+                                </div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label for="{{ form.category.id_for_label }}" class="form-label">Category</label>
+                                {{ form.category }}
+                                {% if form.category.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {{ form.category.errors.0 }}
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="{{ form.description.id_for_label }}" class="form-label">Description</label>
+                            {{ form.description }}
+                            {% if form.description.errors %}
+                            <div class="invalid-feedback d-block">
+                                {{ form.description.errors.0 }}
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="{{ form.transaction_type.id_for_label }}" class="form-label">Transaction Type</label>
+                            {{ form.transaction_type }}
+                            {% if form.transaction_type.errors %}
+                            <div class="invalid-feedback d-block">
+                                {{ form.transaction_type.errors.0 }}
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save"></i> Save Transaction
+                            </button>
+                            <a href="{% url 'transaction_list' %}" class="btn btn-secondary">
+                                <i class="fas fa-times"></i> Cancel
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

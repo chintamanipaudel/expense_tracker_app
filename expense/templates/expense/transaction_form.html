@@ -1,0 +1,203 @@
+{% extends 'expense/base.html' %}
+{% load static %}
+
+{% block title %}{{ title }} - Expense Manager{% endblock %}
+
+{% block extra_css %}
+<style>
+.form-container {
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 20px;
+}
+.form-header {
+    margin-bottom: 30px;
+    text-align: center;
+}
+.form-footer {
+    margin-top: 30px;
+    text-align: center;
+}
+.form-group {
+    margin-bottom: 20px;
+}
+.help-text {
+    font-size: 0.875rem;
+    color: #6c757d;
+    margin-top: 5px;
+}
+.error-feedback {
+    color: #dc3545;
+    font-size: 0.875rem;
+    margin-top: 5px;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="form-container">
+        <div class="form-header">
+            <h2>{{ title }}</h2>
+            <p class="text-muted">Enter the transaction details below</p>
+        </div>
+
+        <form method="post" class="needs-validation" novalidate>
+            {% csrf_token %}
+            
+            {% if form.non_field_errors %}
+            <div class="alert alert-danger">
+                {% for error in form.non_field_errors %}
+                    {{ error }}
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="form-group">
+                <label for="{{ form.description.id_for_label }}" class="form-label">Description</label>
+                {{ form.description }}
+                {% if form.description.help_text %}
+                    <div class="help-text">{{ form.description.help_text }}</div>
+                {% endif %}
+                {% if form.description.errors %}
+                    <div class="error-feedback">{{ form.description.errors.0 }}</div>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.amount.id_for_label }}" class="form-label">Amount</label>
+                <div class="input-group">
+                    <span class="input-group-text">{{ currency_symbol }}</span>
+                    {{ form.amount }}
+                </div>
+                {% if form.amount.help_text %}
+                    <div class="help-text">{{ form.amount.help_text }}</div>
+                {% endif %}
+                {% if form.amount.errors %}
+                    <div class="error-feedback">{{ form.amount.errors.0 }}</div>
+                {% endif %}
+            </div>
+            
+            <div class="form-group">
+                <label for="{{ form.original_currency.id_for_label }}" class="form-label">Currency</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="fas fa-globe"></i></span>
+                    {{ form.original_currency }}
+                </div>
+                {% if form.original_currency.help_text %}
+                    <div class="help-text">{{ form.original_currency.help_text }}</div>
+                {% endif %}
+                {% if form.original_currency.errors %}
+                    <div class="error-feedback">{{ form.original_currency.errors.0 }}</div>
+                {% endif %}
+                <div class="form-text small">
+                    <small>Your default currency is {{ user_preference.default_currency }}</small>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.category.id_for_label }}" class="form-label">Category</label>
+                {{ form.category }}
+                {% if form.category.help_text %}
+                    <div class="help-text">{{ form.category.help_text }}</div>
+                {% endif %}
+                {% if form.category.errors %}
+                    <div class="error-feedback">{{ form.category.errors.0 }}</div>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.date.id_for_label }}" class="form-label">Date</label>
+                {{ form.date }}
+                {% if form.date.help_text %}
+                    <div class="help-text">{{ form.date.help_text }}</div>
+                {% endif %}
+                {% if form.date.errors %}
+                    <div class="error-feedback">{{ form.date.errors.0 }}</div>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.transaction_type.id_for_label }}" class="form-label">Transaction Type</label>
+                <div class="input-group">
+                    {{ form.transaction_type }}
+                </div>
+                {% if form.transaction_type.help_text %}
+                    <div class="help-text">{{ form.transaction_type.help_text }}</div>
+                {% endif %}
+                {% if form.transaction_type.errors %}
+                    <div class="error-feedback">{{ form.transaction_type.errors.0 }}</div>
+                {% endif %}
+            </div>
+
+            <div class="form-footer">
+                <button type="submit" class="btn btn-primary">Save Transaction</button>
+                <a href="{% url 'transaction_list' %}" class="btn btn-secondary ms-2">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Add Bootstrap form classes
+    document.querySelectorAll('input, select').forEach(function(element) {
+        if (!element.classList.contains('form-control') && !element.classList.contains('form-select')) {
+            if (element.tagName === 'SELECT') {
+                element.classList.add('form-select');
+            } else {
+                element.classList.add('form-control');
+            }
+        }
+    });
+
+    // Add currency search functionality
+    const currencySelect = document.getElementById('id_original_currency');
+    if (currencySelect) {
+        // Create a search input
+        const searchInput = document.createElement('input');
+        searchInput.type = 'text';
+        searchInput.className = 'form-control mb-2';
+        searchInput.placeholder = 'Search currency (e.g., USD, Euro)';
+        searchInput.style.marginBottom = '10px';
+        
+        // Insert search before the select
+        currencySelect.parentNode.insertBefore(searchInput, currencySelect);
+        
+        // Filter options on input
+        searchInput.addEventListener('input', function() {
+            const searchValue = this.value.toLowerCase();
+            const options = currencySelect.options;
+            
+            for (let i = 0; i < options.length; i++) {
+                const optionText = options[i].text.toLowerCase();
+                const visible = optionText.includes(searchValue);
+                options[i].style.display = visible ? '' : 'none';
+            }
+        });
+    }
+
+    // Initialize date picker if available
+    const dateInput = document.querySelector('input[type="date"]');
+    if (dateInput) {
+        // Set default value to today if no value is set
+        if (!dateInput.value) {
+            const today = new Date().toISOString().split('T')[0];
+            dateInput.value = today;
+        }
+    }
+
+    // Form validation
+    const form = document.querySelector('form');
+    form.addEventListener('submit', function(event) {
+        if (!form.checkValidity()) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+        form.classList.add('was-validated');
+    });
+});
+</script>
+{% endblock %}
